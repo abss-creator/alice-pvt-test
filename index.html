@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Better Me — Reaction Time Test</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#F2F4F8;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#22252B}
+  .pvt-wrap{max-width:560px;width:100%}
+  .pvt-card{background:#fff;border:1.5px solid #EBD3DC;border-radius:20px;overflow:hidden;box-shadow:0 6px 22px rgba(46,90,172,.08)}
+  .pvt-head{background:linear-gradient(90deg,#2E5AAC,#E8557F);padding:16px 18px;color:#fff}
+  .pvt-head .brand{font-size:12px;letter-spacing:.5px;opacity:.92;font-weight:600}
+  .pvt-head .title{font-size:19px;font-weight:800;margin-top:2px}
+  .pvt-sub{font-size:12.5px;color:#6B7280;padding:11px 18px 0;line-height:1.5}
+  .pvt-stage{margin:14px 18px;height:230px;border-radius:16px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;cursor:pointer;user-select:none;text-align:center;
+    transition:background .05s;border:2px dashed #C9D5EC;background:#F4F7FC}
+  .pvt-stage.wait{background:#E6EDFA;border:2px solid #2E5AAC;color:#2E5AAC;cursor:default}
+  .pvt-stage.go{background:#E8557F;border:2px solid #C13A63;color:#fff}
+  .pvt-stage.soon{background:#FFF3D6;border:2px solid #E5C97B;color:#9a7a1f}
+  .pvt-stage.idle{background:#F4F7FC}
+  .pvt-big{font-size:34px;font-weight:800;line-height:1.1}
+  .pvt-small{font-size:14px;margin-top:8px;font-weight:500}
+  .pvt-prog{display:flex;gap:6px;justify-content:center;margin:14px 0 0}
+  .pvt-dot{width:9px;height:9px;border-radius:50%;background:#D9DDE3}
+  .pvt-dot.on{background:#E8557F}
+  .pvt-btn{display:block;width:calc(100% - 36px);margin:4px 18px 16px;padding:14px;border:none;border-radius:12px;
+    background:#2E5AAC;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+  .pvt-btn.pink{background:#E8557F}
+  .pvt-results{margin:6px 18px 14px;background:#FAFBFD;border:1px solid #E6E9EF;border-radius:14px;padding:14px 16px}
+  .pvt-results h4{margin:0 0 10px;font-size:13px;color:#2E5AAC;letter-spacing:.3px;text-transform:uppercase}
+  .pvt-row{display:flex;justify-content:space-between;font-size:14px;padding:6px 0;border-bottom:1px dashed #ECEFF4}
+  .pvt-row:last-child{border-bottom:none}
+  .pvt-row.hi b{color:#E8557F}
+  .pvt-note{font-size:11.5px;color:#6B7280;padding:0 18px 16px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="pvt-wrap">
+  <div class="pvt-card">
+    <div class="pvt-head">
+      <div class="brand">Better Me 21-Day Challenge</div>
+      <div class="title">&#9889; Reaction Time Test</div>
+    </div>
+    <div class="pvt-sub" id="pvtSub">Tap right after you wake up, before coffee. 5 rounds. Tap the moment the box turns <b style="color:#E8557F">pink</b>.</div>
+
+    <div class="pvt-prog" id="pvtProg"></div>
+    <div class="pvt-stage idle" id="pvtStage">
+      <div class="pvt-big" id="pvtBig">Ready?</div>
+      <div class="pvt-small" id="pvtSmall">Press Start, then tap when it turns pink</div>
+    </div>
+
+    <button class="pvt-btn" id="pvtBtn">Start test</button>
+    <div class="pvt-note" id="pvtNote">Tip: <b>False starts</b> (tapping before pink) and slow taps over 500 ms count as <b>lapses</b> &#8212; fewer is better. Record your Avg on Day 1 and again on Day 21.</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var TRIALS=5, LAPSE=500;
+  var stage=document.getElementById('pvtStage'),
+      big=document.getElementById('pvtBig'),
+      small=document.getElementById('pvtSmall'),
+      btn=document.getElementById('pvtBtn'),
+      prog=document.getElementById('pvtProg'),
+      sub=document.getElementById('pvtSub'),
+      note=document.getElementById('pvtNote');
+  var times=[], falseStarts=0, trial=0, t0=0, timer=null, state='idle', startWall=0;
+
+  function drawProg(){
+    prog.innerHTML='';
+    for(var i=0;i<TRIALS;i++){
+      var d=document.createElement('div'); d.className='pvt-dot';
+      if(i<times.length) d.className+=' on';
+      prog.appendChild(d);
+    }
+  }
+  function setStage(cls,b,s){ stage.className='pvt-stage '+cls; big.textContent=b; small.textContent=s; }
+
+  function nextTrial(){
+    if(trial>=TRIALS){ return finish(); }
+    state='waiting';
+    setStage('wait','Wait…','get ready');
+    var delay=1400+Math.random()*3200;
+    timer=setTimeout(function(){
+      state='go'; t0=performance.now();
+      setStage('go','TAP!','');
+    },delay);
+  }
+
+  function react(){
+    if(state==='idle'||state==='done') return;
+    if(state==='waiting'){
+      clearTimeout(timer); falseStarts++;
+      setStage('soon','Too soon!','wait for pink — tap to retry round');
+      state='retry'; return;
+    }
+    if(state==='retry'){ nextTrial(); return; }
+    if(state==='go'){
+      var rt=Math.round(performance.now()-t0);
+      times.push(rt); trial++; drawProg();
+      var lab = rt>LAPSE ? ' (lapse)' : '';
+      setStage('idle', rt+' ms'+lab, trial<TRIALS?'tap to continue':'tap to see results');
+      state='shown'; return;
+    }
+    if(state==='shown'){ nextTrial(); return; }
+  }
+
+  function finish(){
+    state='done';
+    var sum=times.reduce(function(a,b){return a+b;},0);
+    var avg=Math.round(sum/times.length);
+    var fast=Math.min.apply(null,times), slow=Math.max.apply(null,times);
+    var lapses=times.filter(function(x){return x>LAPSE;}).length;
+    var dur=((performance.now()-startWall)/1000).toFixed(0);
+    stage.style.display='none'; prog.style.display='none'; sub.style.display='none'; note.style.display='none';
+    var d=new Date();
+    var pad=function(n){return (n<10?'0':'')+n;};
+    var stamp=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+' '+pad(d.getDate())+'-'+pad(d.getMonth()+1)+'-'+d.getFullYear();
+    var box=document.createElement('div'); box.className='pvt-results';
+    box.innerHTML='<h4>'+stamp+'</h4>'+
+      '<div class="pvt-row hi"><span>Avg time</span><b>'+avg+' ms</b></div>'+
+      '<div class="pvt-row"><span>Fastest time</span><b>'+fast+' ms</b></div>'+
+      '<div class="pvt-row"><span>Slowest time</span><b>'+slow+' ms</b></div>'+
+      '<div class="pvt-row"><span>False starts</span><b>'+falseStarts+'</b></div>'+
+      '<div class="pvt-row"><span>Lapses (&gt;500 ms)</span><b>'+lapses+'</b></div>'+
+      '<div class="pvt-row"><span>Duration</span><b>'+dur+' s</b></div>';
+    stage.parentNode.insertBefore(box, btn);
+    btn.textContent='Test again'; btn.className='pvt-btn pink'; btn.style.display='block';
+  }
+
+  function start(){
+    times=[]; falseStarts=0; trial=0; state='waiting'; startWall=performance.now();
+    var old=stage.parentNode.querySelector('.pvt-results'); if(old) old.remove();
+    stage.style.display='flex'; prog.style.display='flex'; sub.style.display='block'; note.style.display='block';
+    btn.style.display='none'; drawProg(); nextTrial();
+  }
+
+  btn.addEventListener('click', start);
+  stage.addEventListener('click', react);
+  stage.addEventListener('touchstart', function(e){ e.preventDefault(); react(); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if(e.code==='Space'){ e.preventDefault(); if(state==='idle'||state==='done') start(); else react(); } });
+  drawProg();
+})();
+</script>
+</body>
+</html>
